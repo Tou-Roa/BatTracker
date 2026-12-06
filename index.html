@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111214">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bat Tracker">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Bat Tracker</title>
+<link rel="stylesheet" href="leaflet.css">
+<script src="leaflet.js"></script>
+<style>
+:root{--bg:#111214;--card:#1c1e22;--line:#2e3138;--ink:#eceae4;--mute:#9a9da5;--acc:#e8b34a;--accInk:#1a1409;--bad:#ff6b5b;--good:#6fcf8a}
+body.red{--bg:#000;--card:#120000;--line:#3a0000;--ink:#ff3b30;--mute:#a8231c;--acc:#ff3b30;--accInk:#000;--bad:#ff8a80;--good:#ff3b30}
+body.light{--bg:#f4f2ec;--card:#fff;--line:#d9d6cc;--ink:#16171a;--mute:#666a72;--acc:#b9790c;--accInk:#fff;--bad:#c62f20;--good:#1f8a45}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(76px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+header h1{font-size:18px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{padding:14px 16px;max-width:760px;margin:0 auto}
+nav{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(3,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{background:none;border:0;color:var(--mute);font:600 15px system-ui;padding:16px 4px;min-height:56px}
+nav button.on{color:var(--acc)}
+h2{font-size:20px;margin:18px 0 10px}h3{font-size:16px;margin:16px 0 8px;color:var(--mute);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px system-ui;padding:11px 12px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+textarea{min-height:70px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.b{font:600 16px system-ui;border-radius:10px;padding:11px 16px;min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.p{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+button.d{color:var(--bad)}
+button.big{width:100%;font-size:19px;min-height:60px;margin-top:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px}
+.mute{color:var(--mute);font-size:14px}.small{font-size:13px}
+.list .item{display:flex;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.list .item:first-child{border-top:0}.item .grow{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:10px 14px;font:600 15px system-ui;min-height:44px}
+.chip.on{background:var(--acc);color:var(--accInk);border-color:var(--acc)}
+.chip small{font-weight:400;opacity:.8;margin-left:6px}
+.gps{display:flex;gap:10px;align-items:center;font-size:14px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--bad);flex:none}.dot.ok{background:var(--good)}.dot.meh{background:var(--acc)}
+.bear{font:700 44px/1 ui-monospace,Menlo,monospace;text-align:center;letter-spacing:1px;padding:14px}
+.log td,.log th{padding:8px 6px;border-top:1px solid var(--line);text-align:left;font-size:14px;vertical-align:top}
+.log{width:100%;border-collapse:collapse}.log th{color:var(--mute);font-weight:600;border-top:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--card);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--acc);color:var(--accInk);padding:10px 16px;border-radius:10px;font-weight:600;z-index:30}
+.empty{padding:20px;text-align:center;color:var(--mute)}
+.mapwrap{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column}
+.mapbar{padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}
+.mapbar .t{flex:1;font-size:14px}
+#map{flex:1;background:#2a2d33}
+.mapfoot{padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;border-top:1px solid var(--line)}.mapfoot>*{flex:1}
+.me{width:16px;height:16px;border-radius:50%;background:#3d8bff;border:3px solid #fff;box-shadow:0 0 0 2px #3d8bff66}
+.batpin{width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--acc);border:3px solid #fff;box-shadow:0 2px 6px #0008}
+body.red #map{filter:brightness(.55) sepia(1) hue-rotate(-50deg) saturate(4)}
+.posbox{border:1px dashed var(--line);border-radius:10px;padding:10px;margin-top:10px;font-size:14px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header><h1 id="title">Bat Tracker</h1><button class="b" id="themeBtn" aria-label="Change display mode">Night</button></header>
+<main id="app"></main>
+<nav><button data-tab="survey">Survey</button><button data-tab="setup">Setup</button><button data-tab="data">Data</button></nav>
+<div id="modal"></div>
+<script>
+{
+/* ---------- storage ---------- */
+const KEY='batTracker.v1';
+const blank={projects:[],bats:[],surveyors:[],surveys:[],bearings:[],ui:{tab:'survey',theme:'dark',activeSurvey:null,projectId:null}};
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))||structuredClone(blank)}catch(e){S=structuredClone(blank)}
+for(const k in blank) if(!(k in S)) S[k]=structuredClone(blank[k]);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Could not save – storage full?')}};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const byId=(arr,id)=>arr.find(x=>x.id===id);
+const pad=n=>String(n).padStart(2,'0');
+const today=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`};
+const fmtTime=iso=>{const d=new Date(iso);return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`};
+const localStamp=iso=>{const d=new Date(iso);return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${fmtTime(iso)}`};
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+
+/* ---------- NZTM2000 (GRS80 transverse Mercator, Krüger series) ---------- */
+function nztm(lat,lon){
+  const a=6378137,f=1/298.257222101,k0=0.9996,lon0=173*Math.PI/180,FE=1600000,FN=10000000;
+  const n=f/(2-f),A=a/(1+n)*(1+n*n/4+n**4/64),e=Math.sqrt(f*(2-f));
+  const al=[n/2-2*n*n/3+5*n**3/16,13*n*n/48-3*n**3/5,61*n**3/240];
+  const p=lat*Math.PI/180,dl=lon*Math.PI/180-lon0;
+  const t=Math.sinh(Math.atanh(Math.sin(p))-e*Math.atanh(e*Math.sin(p)));
+  const xi0=Math.atan2(t,Math.cos(dl)),eta0=Math.atanh(Math.sin(dl)/Math.sqrt(1+t*t));
+  let xi=xi0,eta=eta0;
+  al.forEach((c,i)=>{const j=2*(i+1);xi+=c*Math.sin(j*xi0)*Math.cosh(j*eta0);eta+=c*Math.cos(j*xi0)*Math.sinh(j*eta0)});
+  return {e:Math.round(FE+k0*A*eta),n:Math.round(FN+k0*A*xi)};
+}
+
+/* ---------- GPS ---------- */
+let fix=null,watchId=null,gpsErr='';
+function startGPS(){
+  if(watchId!==null||!navigator.geolocation){if(!navigator.geolocation)gpsErr='GPS not available in this browser';return}
+  watchId=navigator.geolocation.watchPosition(p=>{fix={lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,t:Date.now()};gpsErr='';updGPS()},
+    e=>{gpsErr=e.code===1?'Location permission denied':'No GPS fix yet';updGPS()},{enableHighAccuracy:true,maximumAge:0,timeout:30000});
+}
+function gpsState(){
+  if(!fix) return {cls:'',txt:gpsErr||'Waiting for GPS…'};
+  const age=Math.round((Date.now()-fix.t)/1000);
+  const cls=fix.acc<=15&&age<30?'ok':(fix.acc<=50&&age<120?'meh':'');
+  return {cls,txt:`±${Math.round(fix.acc)} m · ${fix.lat.toFixed(5)}, ${fix.lon.toFixed(5)} · ${age}s ago`};
+}
+function updGPS(){const el=$('#gps');if(!el)return;const g=gpsState();el.innerHTML=`<span class="dot ${g.cls}"></span><span>${esc(g.txt)}</span>`}
+setInterval(updGPS,3000);
+
+/* ---------- phone compass (approximate) ---------- */
+let heading=null,compassOn=false;
+function onOrient(e){
+  let h=null;
+  if(typeof e.webkitCompassHeading==='number') h=e.webkitCompassHeading;
+  else if(e.absolute&&typeof e.alpha==='number') h=(360-e.alpha)%360;
+  if(h!==null){heading=h;const el=$('#compassRead');if(el)el.textContent=`Phone compass: ${Math.round(h)}° (tap to use)`}
+}
+async function startCompass(){
+  if(compassOn)return;
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+      const r=await DeviceOrientationEvent.requestPermission(); if(r!=='granted'){toast('Compass permission denied');return}
+    }
+    window.addEventListener('deviceorientationabsolute',onOrient,true);
+    window.addEventListener('deviceorientation',onOrient,true);
+    compassOn=true;
+    setTimeout(()=>{if(heading===null){const el=$('#compassRead');if(el)el.textContent='No compass reading from this device'}},2500);
+  }catch(e){toast('Compass not available')}
+}
+
+/* ---------- wake lock ---------- */
+let lock=null;
+async function keepAwake(){try{if('wakeLock' in navigator&&!lock){lock=await navigator.wakeLock.request('screen');lock.addEventListener('release',()=>lock=null)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.ui.activeSurvey)keepAwake()});
+
+/* ---------- theme ---------- */
+const themes=['dark','red','light'],themeLabel={dark:'Night',red:'Red',light:'Day'};
+function applyTheme(){document.body.className=S.ui.theme==='dark'?'':S.ui.theme;$('#themeBtn').textContent=themeLabel[S.ui.theme];
+  document.querySelector('meta[name=theme-color]').content=S.ui.theme==='light'?'#f4f2ec':S.ui.theme==='red'?'#000000':'#111214'}
+$('#themeBtn').onclick=()=>{S.ui.theme=themes[(themes.indexOf(S.ui.theme)+1)%3];save();applyTheme()};
+
+/* ---------- modal helper ---------- */
+function openModal(html,bind){$('#modal').innerHTML=`<div class="modal"><div class="sheet">${html}</div></div>`;
+  $('#modal .modal').addEventListener('click',e=>{if(e.target.classList.contains('modal'))closeModal()});bind&&bind()}
+function closeModal(){$('#modal').innerHTML=''}
+function confirmBox(msg,ok){openModal(`<p>${esc(msg)}</p><div class="row"><button class="b" id="cNo">Cancel</button><button class="b p" id="cYes">Confirm</button></div>`,
+  ()=>{$('#cNo').onclick=closeModal;$('#cYes').onclick=()=>{closeModal();ok()}})}
+
+/* ---------- navigation ---------- */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{S.ui.tab=b.dataset.tab;save();render()});
+const projName=id=>byId(S.projects,id)?.name||'—';
+
+function render(){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.ui.tab));
+  const t=S.ui.tab;
+  if(t==='setup') renderSetup(); else if(t==='data') renderData(); else renderSurvey();
+  window.scrollTo(0,0);
+}
+
+/* ================= SETUP ================= */
+function renderSetup(){
+  $('#title').textContent='Setup';
+  const pid=S.ui.projectId&&byId(S.projects,S.ui.projectId)?S.ui.projectId:(S.projects[0]?.id||null);
+  S.ui.projectId=pid;
+  const bats=S.bats.filter(b=>b.projectId===pid);
+  $('#app').innerHTML=`
+  <h2>Projects</h2>
+  <div class="card list">${S.projects.length?S.projects.map(p=>`<div class="item"><div class="grow"><b>${esc(p.name)}</b><div class="mute small">${esc([p.site,p.client].filter(Boolean).join(' · '))}${p.decl!==''&&p.decl!=null?` · declination ${esc(p.decl)}°`:''}</div></div>
+    <button class="b" data-sel="${p.id}" ${p.id===pid?'disabled':''}>${p.id===pid?'Selected':'Select'}</button><button class="b" data-ep="${p.id}">Edit</button></div>`).join(''):'<div class="empty">No projects yet</div>'}
+    <button class="b p" id="addP" style="margin-top:10px">Add project</button></div>
+  <h2>Bats ${pid?`<span class="mute small">in ${esc(projName(pid))}</span>`:''}</h2>
+  <div class="card list">${!pid?'<div class="empty">Add a project first</div>':bats.length?bats.map(b=>`<div class="item"><div class="grow"><b>${esc(b.name)}</b> <span class="num">${esc(b.freq)} MHz</span><div class="mute small">${esc([b.species,b.sex,b.notes].filter(Boolean).join(' · '))}</div></div><button class="b" data-eb="${b.id}">Edit</button></div>`).join(''):'<div class="empty">No bats yet</div>'}
+    ${pid?'<button class="b p" id="addB" style="margin-top:10px">Add bat</button>':''}</div>
+  <h2>Surveyors</h2>
+  <div class="card list">${S.surveyors.length?S.surveyors.map(s=>`<div class="item"><div class="grow"><b>${esc(s.name)}</b><div class="mute small">${esc([s.role,s.phone,s.email].filter(Boolean).join(' · '))}</div></div><button class="b" data-es="${s.id}">Edit</button></div>`).join(''):'<div class="empty">No surveyors yet</div>'}
+    <button class="b p" id="addS" style="margin-top:10px">Add surveyor</button></div>`;
+  $('#addP').onclick=()=>editProject();
+  $('#addS').onclick=()=>editSurveyor();
+  if($('#addB')) $('#addB').onclick=()=>editBat(null,pid);
+  document.querySelectorAll('[data-sel]').forEach(b=>b.onclick=()=>{S.ui.projectId=b.dataset.sel;save();render()});
+  document.querySelectorAll('[data-ep]').forEach(b=>b.onclick=()=>editProject(b.dataset.ep));
+  document.querySelectorAll('[data-eb]').forEach(b=>b.onclick=()=>editBat(b.dataset.eb));
+  document.querySelectorAll('[data-es]').forEach(b=>b.onclick=()=>editSurveyor(b.dataset.es));
+}
+function formSheet(title,fields,obj,onSave,onDelete){
+  openModal(`<h2 style="margin-top:0">${esc(title)}</h2>${fields.map(f=>`<label for="f_${f.k}">${esc(f.l)}</label>${f.t==='area'?`<textarea id="f_${f.k}">${esc(obj[f.k])}</textarea>`:`<input id="f_${f.k}" type="${f.t||'text'}" ${f.step?`step="${f.step}"`:''} ${f.im?`inputmode="${f.im}"`:''} value="${esc(obj[f.k])}">`}`).join('')}
+    <div class="row" style="margin-top:16px">${onDelete?'<button class="b d" id="fDel">Delete</button>':''}<button class="b" id="fCan">Cancel</button><button class="b p" id="fSave">Save</button></div>`,()=>{
+    $('#fCan').onclick=closeModal;
+    $('#fSave').onclick=()=>{const o={};fields.forEach(f=>o[f.k]=$('#f_'+f.k).value.trim());if(!o[fields[0].k]){toast(fields[0].l+' is required');return}onSave(o);save();closeModal();render()};
+    if(onDelete) $('#fDel').onclick=()=>confirmBox('Delete this record?',()=>{onDelete();save();render()});
+    $('#f_'+fields[0].k).focus();
+  });
+}
+function editProject(id){const p=id?byId(S.projects,id):{};
+  formSheet(id?'Edit project':'New project',[{k:'name',l:'Project name'},{k:'site',l:'Site / location'},{k:'client',l:'Client'},{k:'decl',l:'Magnetic declination (° east, e.g. 24.5)',t:'number',step:'any',im:'decimal'},{k:'sigUnits',l:'Signal strength units (e.g. dB, dBm, gain setting)'},{k:'notes',l:'Notes',t:'area'}],p,
+  o=>{if(id)Object.assign(p,o);else{const n={id:uid(),...o};S.projects.push(n);S.ui.projectId=n.id}},
+  id&&(()=>{if(S.surveys.some(s=>s.projectId===id)){toast('Project has surveys – delete them first');return}S.projects=S.projects.filter(x=>x.id!==id);S.bats=S.bats.filter(b=>b.projectId!==id)}))}
+function editBat(id,pid){const b=id?byId(S.bats,id):{projectId:pid};
+  formSheet(id?'Edit bat':'New bat',[{k:'name',l:'Bat name / ID'},{k:'freq',l:'Transmitter frequency (MHz)',t:'number',step:'any',im:'decimal'},{k:'species',l:'Species'},{k:'sex',l:'Sex / age / repro status'},{k:'notes',l:'Notes (band no., tag details, etc.)',t:'area'}],b,
+  o=>{if(id)Object.assign(b,o);else S.bats.push({id:uid(),projectId:pid,...o})},
+  id&&(()=>{if(S.bearings.some(x=>x.batId===id)){toast('Bat has bearings – cannot delete');return}S.bats=S.bats.filter(x=>x.id!==id)}))}
+function editSurveyor(id){const s=id?byId(S.surveyors,id):{};
+  formSheet(id?'Edit surveyor':'New surveyor',[{k:'name',l:'Name'},{k:'role',l:'Role / organisation'},{k:'phone',l:'Phone',t:'tel'},{k:'email',l:'Email',t:'email'},{k:'notes',l:'Notes (licence, emergency contact, etc.)',t:'area'}],s,
+  o=>{if(id)Object.assign(s,o);else S.surveyors.push({id:uid(),...o})},
+  id&&(()=>{if(S.surveys.some(v=>v.surveyorIds.includes(id))){toast('Surveyor is on a survey – cannot delete');return}S.surveyors=S.surveyors.filter(x=>x.id!==id)}))}
+
+/* ================= SURVEY ================= */
+let selBat=null,selObs=null,mode='bearing',closePos=null;
+function renderSurvey(){
+  const sv=S.ui.activeSurvey&&byId(S.surveys,S.ui.activeSurvey);
+  if(sv) return renderActive(sv);
+  $('#title').textContent='Surveys';
+  const list=[...S.surveys].sort((a,b)=>(b.date+b.startedAt).localeCompare(a.date+a.startedAt));
+  $('#app').innerHTML=`<button class="b p big" id="newSv" style="margin-top:0">Start new survey</button>
+  <h2>Previous surveys</h2><div class="card list">${list.length?list.map(s=>{const c=S.bearings.filter(b=>b.surveyId===s.id).length;return `<div class="item"><div class="grow"><b>${esc(s.name||'Survey')}</b><div class="mute small">${esc(s.date)} · ${esc(projName(s.projectId))} · ${c} bearing${c===1?'':'s'}</div></div><button class="b" data-open="${s.id}">Open</button></div>`}).join(''):'<div class="empty">No surveys yet. Add a project, bats and surveyors in Setup, then start a survey.</div>'}</div>`;
+  $('#newSv').onclick=newSurvey;
+  document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{S.ui.activeSurvey=b.dataset.open;selBat=null;selObs=null;save();render()});
+}
+function newSurvey(){
+  if(!S.projects.length){toast('Add a project in Setup first');S.ui.tab='setup';render();return}
+  if(!S.surveyors.length){toast('Add surveyors in Setup first');S.ui.tab='setup';render();return}
+  const pid=S.ui.projectId||S.projects[0].id;
+  openModal(`<h2 style="margin-top:0">New survey</h2>
+    <label for="nsP">Project</label><select id="nsP">${S.projects.map(p=>`<option value="${p.id}" ${p.id===pid?'selected':''}>${esc(p.name)}</option>`).join('')}</select>
+    <label for="nsN">Survey name</label><input id="nsN" placeholder="e.g. Night 1 – roost tracking">
+    <label for="nsD">Date</label><input id="nsD" type="date" value="${today()}">
+    <label>Surveyors on this survey</label><div class="chips" id="nsS">${S.surveyors.map(s=>`<button class="chip" data-s="${s.id}">${esc(s.name)}</button>`).join('')}</div>
+    <label for="nsW">Weather / conditions (optional)</label><input id="nsW">
+    <label for="nsNo">Notes (optional)</label><textarea id="nsNo"></textarea>
+    <div class="row" style="margin-top:16px"><button class="b" id="nsC">Cancel</button><button class="b p" id="nsGo">Start survey</button></div>`,()=>{
+    document.querySelectorAll('#nsS .chip').forEach(c=>c.onclick=()=>c.classList.toggle('on'));
+    $('#nsC').onclick=closeModal;
+    $('#nsGo').onclick=()=>{
+      const ids=[...document.querySelectorAll('#nsS .chip.on')].map(c=>c.dataset.s);
+      if(!ids.length){toast('Select at least one surveyor');return}
+      const d=$('#nsD').value||today();
+      const sv={id:uid(),projectId:$('#nsP').value,name:$('#nsN').value.trim()||`Survey ${d}`,date:d,surveyorIds:ids,weather:$('#nsW').value.trim(),notes:$('#nsNo').value.trim(),startedAt:new Date().toISOString()};
+      S.surveys.push(sv);S.ui.activeSurvey=sv.id;S.ui.projectId=sv.projectId;selBat=null;selObs=ids[0];save();closeModal();render();
+    };
+  });
+}
+function renderActive(sv){
+  startGPS();keepAwake();
+  $('#title').textContent=sv.name;
+  const bats=S.bats.filter(b=>b.projectId===sv.projectId);
+  const obs=sv.surveyorIds.map(id=>byId(S.surveyors,id)).filter(Boolean);
+  if(!selObs||!sv.surveyorIds.includes(selObs)) selObs=obs[0]?.id;
+  const proj=byId(S.projects,sv.projectId);
+  const rows=S.bearings.filter(b=>b.surveyId===sv.id).sort((a,b)=>b.time.localeCompare(a.time));
+  $('#app').innerHTML=`
+  <div class="mute small">${esc(proj?.name)} · ${esc(sv.date)} · ${esc(obs.map(o=>o.name).join(', '))}</div>
+  <div class="card" style="margin-top:10px">
+    <div class="gps" id="gps"></div>
+    <label>Bat</label>
+    <div class="chips" id="batChips">${bats.length?bats.map(b=>`<button class="chip ${b.id===selBat?'on':''}" data-b="${b.id}">${esc(b.name)}<small>${esc(b.freq)}</small></button>`).join(''):'<span class="mute">No bats in this project – add them in Setup</span>'}</div>
+    ${obs.length>1?`<label>Taken by</label><div class="chips" id="obsChips">${obs.map(o=>`<button class="chip ${o.id===selObs?'on':''}" data-o="${o.id}">${esc(o.name)}</button>`).join('')}</div>`:''}
+    <label>Record type</label>
+    <div class="chips" id="modeChips"><button class="chip ${mode==='bearing'?'on':''}" data-m="bearing">Bearing</button><button class="chip ${mode==='close'?'on':''}" data-m="close">Close approach</button></div>
+    <div id="bearBox" ${mode==='close'?'hidden':''}>
+    <label for="bIn">Bearing (° ${proj?.decl!==''&&proj?.decl!=null?'magnetic':'as read'})</label>
+    <input id="bIn" class="bear" type="number" inputmode="decimal" min="0" max="359.9" step="any" placeholder="---">
+    <button class="b" id="compassRead" style="width:100%;margin-top:8px">Use phone compass (approximate)</button>
+    </div>
+    <div id="closeBox" ${mode==='close'?'':'hidden'}>
+    <div class="posbox" id="posBox"></div>
+    <button class="b" id="pickPos" style="width:100%;margin-top:8px">Set bat position on map</button>
+    <label for="cmIn">How confirmed (optional)</label><select id="cmIn"><option value="">—</option><option>Signal maxed / antenna removed</option><option>Seen</option><option>Heard (audible / detector)</option><option>Roost tree located</option><option>Other</option></select>
+    </div>
+    <div class="grid2">
+      <div><label for="sigIn">Signal strength${proj?.sigUnits?` (${esc(proj.sigUnits)})`:''}</label><input id="sigIn" type="text" inputmode="text" autocomplete="off" placeholder="e.g. -82"></div>
+      <div><label for="actIn">Activity (optional)</label><select id="actIn"><option value="">—</option><option>Active / pulsing</option><option>Inactive / steady</option><option>Moving</option><option>Roosting</option><option>Unsure</option></select></div>
+    </div>
+    <label for="nIn">Notes</label><textarea id="nIn" placeholder="e.g. strong null, ridge to the north, bounce suspected"></textarea>
+    <button class="b p big" id="saveB">${mode==='close'?'Save close approach':'Save bearing'}</button>
+  </div>
+  <h3>Records this survey (${rows.length})</h3>
+  <div class="card" style="padding:4px 10px">${rows.length?`<table class="log"><thead><tr><th>Time</th><th>Bat</th><th>Bearing</th><th>±m</th></tr></thead><tbody>${rows.map(r=>{const b=byId(S.bats,r.batId);return `<tr data-r="${r.id}"><td class="num">${fmtTime(r.time)}</td><td>${esc(b?.name)}</td><td class="num"><b>${r.type==='close'?'Close':esc(r.bearing)+'°'}</b></td><td class="num">${r.acc!=null?Math.round(r.acc):'–'}</td></tr>`}).join('')}</tbody></table><div class="mute small" style="padding:6px 0">Tap a row to edit or delete</div>`:'<div class="empty">No bearings yet</div>'}</div>
+  <div class="row" style="margin-top:12px"><button class="b" id="editSv">Edit survey details</button><button class="b" id="expSv">Export CSV</button></div>
+  <button class="b big" id="endSv">Finish survey</button>`;
+  updGPS();
+  document.querySelectorAll('#batChips .chip').forEach(c=>c.onclick=()=>{selBat=c.dataset.b;document.querySelectorAll('#batChips .chip').forEach(x=>x.classList.toggle('on',x===c))});
+  document.querySelectorAll('#obsChips .chip').forEach(c=>c.onclick=()=>{selObs=c.dataset.o;document.querySelectorAll('#obsChips .chip').forEach(x=>x.classList.toggle('on',x===c))});
+  document.querySelectorAll('#modeChips .chip').forEach(c=>c.onclick=()=>{mode=c.dataset.m;
+    document.querySelectorAll('#modeChips .chip').forEach(x=>x.classList.toggle('on',x===c));
+    $('#bearBox').hidden=mode==='close';$('#closeBox').hidden=mode!=='close';$('#saveB').textContent=mode==='close'?'Save close approach':'Save bearing'});
+  updPosBox();
+  $('#pickPos').onclick=()=>openMapPicker(closePos,p=>{closePos=p;updPosBox()});
+  $('#compassRead').onclick=()=>{if(heading!==null&&compassOn){$('#bIn').value=Math.round(heading)}else startCompass()};
+  if(heading!==null&&compassOn) $('#compassRead').textContent=`Phone compass: ${Math.round(heading)}° (tap to use)`;
+  $('#saveB').onclick=()=>saveBearing(sv);
+  $('#editSv').onclick=()=>editSurvey(sv);
+  $('#expSv').onclick=()=>exportCSV([sv.id],`${sv.date} ${sv.name}`);
+  $('#endSv').onclick=()=>{sv.endedAt=sv.endedAt||new Date().toISOString();S.ui.activeSurvey=null;save();if(lock){lock.release();lock=null}render()};
+  document.querySelectorAll('[data-r]').forEach(tr=>tr.onclick=()=>editBearing(tr.dataset.r));
+}
+function distM(a,b,c,d){const R=6371000,t=Math.PI/180,x=Math.sin((c-a)*t/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin((d-b)*t/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function updPosBox(){const el=$('#posBox');if(!el)return;
+  if(!closePos){el.innerHTML='<span class="mute">No position set yet. Tap the button and tap the map where the bat is.</span>';return}
+  const d=fix?Math.round(distM(fix.lat,fix.lon,closePos.lat,closePos.lon)):null;
+  el.innerHTML=`Bat position: <b class="num">${closePos.lat.toFixed(6)}, ${closePos.lon.toFixed(6)}</b>${d!==null?` · <span class="num">${d} m</span> from you`:''}`}
+let mapObj=null;
+function openMapPicker(start,cb,observer){
+  if(typeof L==='undefined'){toast('Map library failed to load');return}
+  const me=observer||(fix?{lat:fix.lat,lon:fix.lon,acc:fix.acc}:null);
+  const w=document.createElement('div');w.className='mapwrap';
+  w.innerHTML=`<div class="mapbar"><div class="t" id="mapMsg">Tap the map where the bat is. Drag the pin to adjust.</div></div><div id="map"></div>
+    <div class="mapfoot"><button class="b" id="mCan">Cancel</button>${me?'<button class="b" id="mMe">Centre on me</button>':''}<button class="b p" id="mOk" disabled>Use position</button></div>`;
+  document.body.appendChild(w);
+  const centre=start||me||{lat:-41.2,lon:174.0};
+  const m=L.map('map',{zoomControl:true}).setView([centre.lat,centre.lon],start||me?18:6);mapObj=m;
+  const layers={
+    'Topo (OpenTopoMap)':L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{maxZoom:17,maxNativeZoom:17,attribution:'© OpenStreetMap, SRTM | © OpenTopoMap'}),
+    'Street (OpenStreetMap)':L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap contributors'}),
+    'Aerial (Esri)':L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'Imagery © Esri'})};
+  let chosen='Aerial (Esri)';try{chosen=localStorage.getItem('batTracker.layer')||chosen}catch(e){}
+  (layers[chosen]||layers['Aerial (Esri)']).addTo(m);
+  L.control.layers(layers,null,{collapsed:true}).addTo(m);
+  m.on('baselayerchange',e=>{try{localStorage.setItem('batTracker.layer',e.name)}catch(x){}});
+  L.control.scale({imperial:false}).addTo(m);
+  if(me){L.circle([me.lat,me.lon],{radius:me.acc||0,color:'#3d8bff',weight:1,fillOpacity:.1}).addTo(m);
+    L.marker([me.lat,me.lon],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[16,16],iconAnchor:[8,8]}),interactive:false}).addTo(m)}
+  let pin=null,line=null;
+  const msg=()=>{if(!pin)return;const p=pin.getLatLng();$('#mapMsg').textContent=me?`${Math.round(distM(me.lat,me.lon,p.lat,p.lng))} m from you · drag pin to adjust`:'Drag pin to adjust';
+    if(me){if(line)line.setLatLngs([[me.lat,me.lon],p]);else line=L.polyline([[me.lat,me.lon],p],{color:'#e8b34a',dashArray:'4 6',weight:2}).addTo(m)}};
+  const place=ll=>{if(pin)pin.setLatLng(ll);else{pin=L.marker(ll,{draggable:true,icon:L.divIcon({className:'',html:'<div class="batpin"></div>',iconSize:[26,26],iconAnchor:[13,30]})}).addTo(m);pin.on('drag',msg)}
+    $('#mOk').disabled=false;msg()};
+  if(start) place([start.lat,start.lon]);
+  m.on('click',e=>place(e.latlng));
+  const close=()=>{m.remove();mapObj=null;w.remove()};
+  $('#mCan').onclick=close;
+  if($('#mMe')) $('#mMe').onclick=()=>m.setView([me.lat,me.lon],Math.max(m.getZoom(),17));
+  $('#mOk').onclick=()=>{const p=pin.getLatLng();close();cb({lat:p.lat,lon:p.lng})};
+  setTimeout(()=>m.invalidateSize(),50);
+}
+function bearingTrue(val,proj){const d=parseFloat(proj?.decl);if(isNaN(d)||val===''||val==null)return '';return Math.round(((parseFloat(val)+d)%360+360)%360*10)/10}
+function saveBearing(sv){
+  if(!selBat){toast('Select a bat');return}
+  const close=mode==='close';
+  const v=$('#bIn').value.trim(),n=parseFloat(v);
+  if(!close&&(v===''||isNaN(n)||n<0||n>=360)){toast('Enter a bearing 0–359');return}
+  if(close&&!closePos){toast('Set the bat position on the map');return}
+  const now=new Date().toISOString();
+  let loc={lat:null,lon:null,acc:null,fixAge:null};
+  if(fix){loc={lat:fix.lat,lon:fix.lon,acc:fix.acc,fixAge:Math.round((Date.now()-fix.t)/1000)}}
+  const r={id:uid(),surveyId:sv.id,batId:selBat,surveyorId:selObs,time:now,...loc,type:close?'close':'bearing',bearing:close?null:n,
+    batLat:close?closePos.lat:null,batLon:close?closePos.lon:null,confirm:close?$('#cmIn').value:'',
+    compassUsed:!close&&compassOn&&heading!==null&&Math.round(heading)===n,signal:$('#sigIn').value.trim(),activity:$('#actIn').value,notes:$('#nIn').value.trim()};
+  S.bearings.push(r);if(close)closePos=null;save();
+  toast(!fix?'Saved – no GPS fix, add location later':close?`Close approach saved for ${byId(S.bats,selBat)?.name}`:`Saved ${n}° for ${byId(S.bats,selBat)?.name}`);
+  render();
+}
+function editBearing(id){
+  const r=byId(S.bearings,id),sv=byId(S.surveys,r.surveyId),bats=S.bats.filter(b=>b.projectId===sv.projectId);
+  const d=new Date(r.time),tl=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  openModal(`<h2 style="margin-top:0">Edit record</h2>
+   <label for="eB">Bat</label><select id="eB">${bats.map(b=>`<option value="${b.id}" ${b.id===r.batId?'selected':''}>${esc(b.name)} (${esc(b.freq)})</option>`).join('')}</select>
+   <label for="eO">Taken by</label><select id="eO">${sv.surveyorIds.map(i=>byId(S.surveyors,i)).filter(Boolean).map(o=>`<option value="${o.id}" ${o.id===r.surveyorId?'selected':''}>${esc(o.name)}</option>`).join('')}</select>
+   <label for="eT">Time</label><input id="eT" type="datetime-local" step="1" value="${tl}">
+   <label for="eTy">Record type</label><select id="eTy"><option value="bearing" ${r.type!=='close'?'selected':''}>Bearing</option><option value="close" ${r.type==='close'?'selected':''}>Close approach</option></select>
+   <label for="eBr">Bearing (°, blank for close approach)</label><input id="eBr" type="number" inputmode="decimal" step="any" value="${esc(r.bearing)}">
+   <label for="eSg">Signal strength</label><input id="eSg" type="text" autocomplete="off" value="${esc(r.signal)}">
+   <div id="eCl" ${r.type==='close'?'':'hidden'}><label>Bat position (close approach)</label><div class="posbox" id="ePos"></div><button class="b" id="eMap" style="width:100%;margin-top:8px">Set / adjust on map</button></div>
+   <div class="grid2"><div><label for="eLa">Your latitude</label><input id="eLa" type="number" step="any" inputmode="decimal" value="${esc(r.lat)}"></div><div><label for="eLo">Your longitude</label><input id="eLo" type="number" step="any" inputmode="decimal" value="${esc(r.lon)}"></div></div>
+   <label for="eA">GPS accuracy (m)</label><input id="eA" type="number" step="any" inputmode="decimal" value="${esc(r.acc)}">
+   ${fix?'<button class="b" id="eHere" style="width:100%;margin-top:8px">Replace with current GPS position</button>':''}
+   <label for="eN">Notes</label><textarea id="eN">${esc(r.notes)}</textarea>
+   <div class="row" style="margin-top:16px"><button class="b d" id="eDel">Delete</button><button class="b" id="eC">Cancel</button><button class="b p" id="eS">Save</button></div>`,()=>{
+    let ePos=r.batLat!=null?{lat:r.batLat,lon:r.batLon}:null;
+    const showE=()=>{$('#ePos').textContent=ePos?`${ePos.lat.toFixed(6)}, ${ePos.lon.toFixed(6)}`:'Not set'};showE();
+    $('#eTy').onchange=()=>{$('#eCl').hidden=$('#eTy').value!=='close'};
+    $('#eMap').onclick=()=>openMapPicker(ePos,p=>{ePos=p;showE()},r.lat!=null?{lat:r.lat,lon:r.lon,acc:r.acc}:null);
+    if($('#eHere')) $('#eHere').onclick=()=>{$('#eLa').value=fix.lat;$('#eLo').value=fix.lon;$('#eA').value=Math.round(fix.acc)};
+    $('#eC').onclick=closeModal;
+    $('#eDel').onclick=()=>confirmBox('Delete this record?',()=>{S.bearings=S.bearings.filter(x=>x.id!==id);save();render()});
+    $('#eS').onclick=()=>{
+      const num=v=>v.trim()===''?null:parseFloat(v);
+      const ty=$('#eTy').value,b=num($('#eBr').value);
+      if(ty==='bearing'&&(b===null||isNaN(b)||b<0||b>=360)){toast('Bearing must be 0–359');return}
+      if(b!==null&&(isNaN(b)||b<0||b>=360)){toast('Bearing must be 0–359');return}
+      if(ty==='close'&&!ePos){toast('Set the bat position on the map');return}
+      const t=new Date($('#eT').value);
+      const newLat=num($('#eLa').value),newLon=num($('#eLo').value);
+      if(newLat!==r.lat||newLon!==r.lon) r.locEdited=true;
+      if(b!==r.bearing) r.compassUsed=false;
+      Object.assign(r,{signal:$('#eSg').value.trim(),type:ty,batLat:ty==='close'?ePos.lat:null,batLon:ty==='close'?ePos.lon:null,batId:$('#eB').value,surveyorId:$('#eO').value,time:isNaN(t)||$('#eT').value===tl?r.time:t.toISOString(),bearing:b,lat:newLat,lon:newLon,acc:num($('#eA').value),notes:$('#eN').value.trim()});
+      save();closeModal();render();
+    };
+  });
+}
+function editSurvey(sv){
+  openModal(`<h2 style="margin-top:0">Survey details</h2>
+    <label for="sN">Survey name</label><input id="sN" value="${esc(sv.name)}">
+    <label for="sD">Date</label><input id="sD" type="date" value="${esc(sv.date)}">
+    <label>Surveyors</label><div class="chips" id="sS">${S.surveyors.map(s=>`<button class="chip ${sv.surveyorIds.includes(s.id)?'on':''}" data-s="${s.id}">${esc(s.name)}</button>`).join('')}</div>
+    <label for="sW">Weather / conditions</label><input id="sW" value="${esc(sv.weather)}">
+    <label for="sNo">Notes</label><textarea id="sNo">${esc(sv.notes)}</textarea>
+    <div class="row" style="margin-top:16px"><button class="b d" id="sDel">Delete survey</button><button class="b" id="sC">Cancel</button><button class="b p" id="sOk">Save</button></div>`,()=>{
+    document.querySelectorAll('#sS .chip').forEach(c=>c.onclick=()=>c.classList.toggle('on'));
+    $('#sC').onclick=closeModal;
+    $('#sDel').onclick=()=>confirmBox('Delete this survey and all its bearings? Export first if you need the data.',()=>{S.bearings=S.bearings.filter(b=>b.surveyId!==sv.id);S.surveys=S.surveys.filter(s=>s.id!==sv.id);S.ui.activeSurvey=null;save();render()});
+    $('#sOk').onclick=()=>{const ids=[...document.querySelectorAll('#sS .chip.on')].map(c=>c.dataset.s);if(!ids.length){toast('Select at least one surveyor');return}
+      Object.assign(sv,{name:$('#sN').value.trim()||sv.name,date:$('#sD').value||sv.date,surveyorIds:ids,weather:$('#sW').value.trim(),notes:$('#sNo').value.trim()});save();closeModal();render()};
+  });
+}
+
+/* ================= DATA / EXPORT ================= */
+const COLS=['project_name','project_site','project_client','magnetic_declination_deg','project_notes',
+ 'survey_name','survey_date','survey_surveyors','survey_weather','survey_notes','survey_started','survey_finished',
+ 'record_no','bat_name','bat_frequency_mhz','bat_species','bat_sex_age','bat_notes',
+ 'taken_by','taken_by_role','taken_by_phone','taken_by_email',
+ 'date_local','time_local','timestamp_iso_utc',
+ 'surveyor_latitude','surveyor_longitude','surveyor_gps_accuracy_m','gps_fix_age_s','surveyor_location_edited','surveyor_nztm_easting','surveyor_nztm_northing',
+ 'record_type','bearing_deg','bearing_true_deg','bat_latitude','bat_longitude','bat_nztm_easting','bat_nztm_northing','bat_distance_from_surveyor_m','close_approach_confirmed_by','phone_compass_used','signal_strength','signal_units','activity','notes',
+ 'survey_id','record_id'];
+function rowsFor(ids){
+  const out=[];
+  ids.forEach(sid=>{
+    const sv=byId(S.surveys,sid);if(!sv)return;const p=byId(S.projects,sv.projectId)||{};
+    const team=sv.surveyorIds.map(i=>byId(S.surveyors,i)?.name).filter(Boolean).join('; ');
+    S.bearings.filter(b=>b.surveyId===sid).sort((a,b)=>a.time.localeCompare(b.time)).forEach((r,i)=>{
+      const b=byId(S.bats,r.batId)||{},o=byId(S.surveyors,r.surveyorId)||{};
+      const z=r.lat!=null&&r.lon!=null?nztm(r.lat,r.lon):{e:'',n:''};
+      const ls=localStamp(r.time).split(' ');
+      out.push({project_name:p.name,project_site:p.site,project_client:p.client,magnetic_declination_deg:p.decl,project_notes:p.notes,
+        survey_name:sv.name,survey_date:sv.date,survey_surveyors:team,survey_weather:sv.weather,survey_notes:sv.notes,
+        survey_started:sv.startedAt?localStamp(sv.startedAt):'',survey_finished:sv.endedAt?localStamp(sv.endedAt):'',
+        record_no:i+1,record_type:r.type==='close'?'close approach':'bearing',...(()=>{if(r.batLat==null)return{};const bz=nztm(r.batLat,r.batLon);return{bat_latitude:r.batLat.toFixed(7),bat_longitude:r.batLon.toFixed(7),bat_nztm_easting:bz.e,bat_nztm_northing:bz.n,
+          bat_distance_from_surveyor_m:r.lat!=null?Math.round(distM(r.lat,r.lon,r.batLat,r.batLon)):''}})(),close_approach_confirmed_by:r.confirm||'',bat_name:b.name,bat_frequency_mhz:b.freq,bat_species:b.species,bat_sex_age:b.sex,bat_notes:b.notes,
+        taken_by:o.name,taken_by_role:o.role,taken_by_phone:o.phone,taken_by_email:o.email,
+        date_local:ls[0],time_local:ls[1],timestamp_iso_utc:r.time,
+        surveyor_latitude:r.lat!=null?r.lat.toFixed(7):'',surveyor_longitude:r.lon!=null?r.lon.toFixed(7):'',surveyor_gps_accuracy_m:r.acc!=null?Math.round(r.acc):'',gps_fix_age_s:r.fixAge??'',surveyor_location_edited:r.locEdited?'yes':'no',
+        surveyor_nztm_easting:z.e,surveyor_nztm_northing:z.n,bearing_deg:r.bearing??'',bearing_true_deg:r.bearing==null?'':bearingTrue(r.bearing,p),phone_compass_used:r.compassUsed?'yes':'no',
+        signal_strength:r.signal,signal_units:p.sigUnits,activity:r.activity,notes:r.notes,survey_id:sv.id,record_id:r.id});
+    });
+  });
+  return out;
+}
+const csvCell=v=>{v=v==null?'':String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+function toCSV(rows){return [COLS.join(','),...rows.map(r=>COLS.map(c=>csvCell(r[c])).join(','))].join('\r\n')}
+async function deliver(text,filename,type){
+  const blob=new Blob([type.includes('csv')?'﻿'+text:text],{type});
+  const file=new File([blob],filename,{type});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})&&/Android|iPhone|iPad/i.test(navigator.userAgent)){await navigator.share({files:[file],title:filename});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);
+}
+const safeName=s=>s.replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'_')||'export';
+function exportCSV(ids,name){const rows=rowsFor(ids);if(!rows.length){toast('No bearings to export');return}deliver(toCSV(rows),safeName(name)+'.csv','text/csv;charset=utf-8')}
+
+function renderData(){
+  $('#title').textContent='Data & export';
+  const list=[...S.surveys].sort((a,b)=>(b.date+b.startedAt).localeCompare(a.date+a.startedAt));
+  $('#app').innerHTML=`
+  <h2>Export surveys as CSV</h2>
+  <div class="card list">${list.length?list.map(s=>`<div class="item"><label class="grow" style="margin:0;color:var(--ink);display:flex;gap:10px;align-items:center"><input type="checkbox" data-x="${s.id}" checked style="width:22px;min-height:22px">
+    <span><b>${esc(s.name)}</b><br><span class="mute small">${esc(s.date)} · ${esc(projName(s.projectId))} · ${S.bearings.filter(b=>b.surveyId===s.id).length} bearings</span></span></label></div>`).join(''):'<div class="empty">No surveys yet</div>'}
+  ${list.length?'<button class="b p big" id="expSel">Export selected as one CSV</button>':''}</div>
+  <p class="mute small">One row per record (bearing or close approach), with columns for project, survey, surveyors, bat, observer, time, surveyor GPS position and, for close approaches, the bat position picked on the map (WGS84 and NZTM2000), accuracy, bearing (as read and true), signal, activity and notes.</p>
+  <h2>Backup</h2>
+  <div class="card"><p class="mute small" style="margin-top:0">Data is stored on this device only. Export a backup regularly, and use it to move data to another phone.</p>
+  <div class="row"><button class="b" id="bk">Save backup (.json)</button><button class="b" id="rs">Restore backup</button></div>
+  <input type="file" id="rsF" accept=".json,application/json" hidden>
+  <p class="mute small">${S.projects.length} projects · ${S.bats.length} bats · ${S.surveyors.length} surveyors · ${S.surveys.length} surveys · ${S.bearings.length} bearings</p></div>`;
+  if($('#expSel')) $('#expSel').onclick=()=>{const ids=[...document.querySelectorAll('[data-x]:checked')].map(c=>c.dataset.x);if(!ids.length){toast('Select a survey');return}
+    const one=ids.length===1?byId(S.surveys,ids[0]):null;exportCSV(ids,one?`${one.date} ${one.name}`:`bat_bearings_${today()}`)};
+  $('#bk').onclick=()=>{const {ui,...data}=S;deliver(JSON.stringify(data,null,1),`bat_tracker_backup_${today()}.json`,'application/json')};
+  $('#rs').onclick=()=>$('#rsF').click();
+  $('#rsF').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{let d;try{d=JSON.parse(t)}catch(x){toast('Not a valid backup');return}
+    if(!d.surveys||!d.bearings){toast('Not a valid backup');return}
+    openModal(`<h2 style="margin-top:0">Restore backup</h2><p>Merge adds records from the backup that aren't already here. Replace wipes this device's data first.</p>
+      <div class="row"><button class="b" id="rC">Cancel</button><button class="b" id="rM">Merge</button><button class="b d" id="rR">Replace</button></div>`,()=>{
+      $('#rC').onclick=closeModal;
+      $('#rM').onclick=()=>{['projects','bats','surveyors','surveys','bearings'].forEach(k=>(d[k]||[]).forEach(x=>{if(!byId(S[k],x.id))S[k].push(x)}));save();closeModal();toast('Backup merged');render()};
+      $('#rR').onclick=()=>confirmBox('Replace all data on this device?',()=>{['projects','bats','surveyors','surveys','bearings'].forEach(k=>S[k]=d[k]||[]);S.ui.activeSurvey=null;save();toast('Backup restored');render()});
+    })});e.target.value=''};
+}
+
+/* ---------- boot ---------- */
+applyTheme();render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.__nztm=nztm;window.__toCSV=()=>toCSV(rowsFor(S.surveys.map(s=>s.id)));
+}
+</script>
+</body>
+</html>

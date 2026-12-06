@@ -206,7 +206,7 @@ function formSheet(title,fields,obj,onSave,onDelete){
   });
 }
 function editProject(id){const p=id?byId(S.projects,id):{};
-  formSheet(id?'Edit project':'New project',[{k:'name',l:'Project name'},{k:'site',l:'Site / location'},{k:'client',l:'Client'},{k:'decl',l:'Magnetic declination (° east, e.g. 24.5)',t:'number',step:'any',im:'decimal'},{k:'sigUnits',l:'Signal strength units (e.g. dB, dBm, gain setting)'},{k:'notes',l:'Notes',t:'area'}],p,
+  formSheet(id?'Edit project':'New project',[{k:'name',l:'Project name'},{k:'site',l:'Site / location'},{k:'client',l:'Client'},{k:'decl',l:'Magnetic declination (° east, e.g. 24.5)',t:'number',step:'any',im:'decimal'},{k:'gainUnits',l:'Gain units / scale (e.g. dB, 1–10)'},{k:'sigUnits',l:'Signal strength units (e.g. dB, dBm)'},{k:'notes',l:'Notes',t:'area'}],p,
   o=>{if(id)Object.assign(p,o);else{const n={id:uid(),...o};S.projects.push(n);S.ui.projectId=n.id}},
   id&&(()=>{if(S.surveys.some(s=>s.projectId===id)){toast('Project has surveys – delete them first');return}S.projects=S.projects.filter(x=>x.id!==id);S.bats=S.bats.filter(b=>b.projectId!==id)}))}
 function editBat(id,pid){const b=id?byId(S.bats,id):{projectId:pid};
@@ -282,10 +282,11 @@ function renderActive(sv){
     <button class="b" id="pickPos" style="width:100%;margin-top:8px">Set bat position on map</button>
     <label for="cmIn">How confirmed (optional)</label><select id="cmIn"><option value="">—</option><option>Signal maxed / antenna removed</option><option>Seen</option><option>Heard (audible / detector)</option><option>Roost tree located</option><option>Other</option></select>
     </div>
-    <div class="grid2">
-      <div><label for="sigIn">Signal strength${proj?.sigUnits?` (${esc(proj.sigUnits)})`:''}</label><input id="sigIn" type="text" inputmode="text" autocomplete="off" placeholder="e.g. -82"></div>
-      <div><label for="actIn">Activity (optional)</label><select id="actIn"><option value="">—</option><option>Active / pulsing</option><option>Inactive / steady</option><option>Moving</option><option>Roosting</option><option>Unsure</option></select></div>
+    <div><label for="actIn">Activity (optional)</label><select id="actIn"><option value="">—</option><option>Active / pulsing</option><option>Inactive / steady</option><option>Moving</option><option>Roosting</option><option>Unsure</option></select></div>
     </div>
+    <div class="grid2">
+      <div><label for="gnIn">Gain${proj?.gainUnits?` (${esc(proj.gainUnits)})`:''}</label><input id="gnIn" type="text" inputmode="text" autocomplete="off" placeholder="e.g. 6"></div>
+      <div id="sigWrap" ${notDet?'hidden':''}><label for="sigIn">Signal strength${proj?.sigUnits?` (${esc(proj.sigUnits)})`:''}</label><input id="sigIn" type="text" inputmode="text" autocomplete="off" placeholder="e.g. -82"></div>
     </div>
     <label for="nIn">Notes</label><textarea id="nIn" placeholder="e.g. strong null, ridge to the north, bounce suspected"></textarea>
     <button class="b p big" id="saveB"></button>
@@ -301,7 +302,7 @@ function renderActive(sv){
     document.querySelectorAll('#modeChips .chip').forEach(x=>x.classList.toggle('on',x===c));
     $('#bearBox').hidden=mode==='close';$('#closeBox').hidden=mode!=='close';saveLabel()});
   const saveLabel=()=>{$('#saveB').textContent=notDet?'Save not detected':mode==='close'?'Save close approach':'Save bearing'};saveLabel();
-  $('#ndIn').onchange=()=>{notDet=$('#ndIn').checked;$('#detBox').hidden=notDet;saveLabel()};
+  $('#ndIn').onchange=()=>{notDet=$('#ndIn').checked;$('#detBox').hidden=notDet;$('#sigWrap').hidden=notDet;saveLabel()};
   updPosBox();
   $('#pickPos').onclick=()=>openMapPicker(closePos,p=>{closePos=p;updPosBox()});
   $('#compassRead').onclick=()=>{if(heading!==null&&compassOn){$('#bIn').value=Math.round(heading)}else startCompass()};
@@ -363,7 +364,7 @@ function saveBearing(sv){
   if(fix){loc={lat:fix.lat,lon:fix.lon,acc:fix.acc,fixAge:Math.round((Date.now()-fix.t)/1000)}}
   const r={id:uid(),surveyId:sv.id,batId:selBat,surveyorId:selObs,time:now,...loc,type:nd?'notdetected':close?'close':'bearing',bearing:nd||close?null:n,
     batLat:close?closePos.lat:null,batLon:close?closePos.lon:null,confirm:close?$('#cmIn').value:'',
-    compassUsed:!nd&&!close&&compassOn&&heading!==null&&Math.round(heading)===n,signal:nd?'':$('#sigIn').value.trim(),activity:nd?'':$('#actIn').value,notes:$('#nIn').value.trim()};
+    compassUsed:!nd&&!close&&compassOn&&heading!==null&&Math.round(heading)===n,gain:$('#gnIn').value.trim(),signal:nd?'':$('#sigIn').value.trim(),activity:nd?'':$('#actIn').value,notes:$('#nIn').value.trim()};
   S.bearings.push(r);if(close)closePos=null;if(nd)notDet=false;save();
   toast(!fix?'Saved – no GPS fix, add location later':nd?`Not detected saved for ${byId(S.bats,selBat)?.name}`:close?`Close approach saved for ${byId(S.bats,selBat)?.name}`:`Saved ${n}° for ${byId(S.bats,selBat)?.name}`);
   render();
@@ -377,6 +378,7 @@ function editBearing(id){
    <label for="eT">Time</label><input id="eT" type="datetime-local" step="1" value="${tl}">
    <label for="eTy">Record type</label><select id="eTy"><option value="bearing" ${r.type!=='close'?'selected':''}>Bearing</option><option value="close" ${r.type==='close'?'selected':''}>Close approach</option><option value="notdetected" ${r.type==='notdetected'?'selected':''}>Not detected</option></select>
    <label for="eBr">Bearing (°, blank unless type is Bearing)</label><input id="eBr" type="number" inputmode="decimal" step="any" value="${esc(r.bearing)}">
+   <label for="eGn">Gain</label><input id="eGn" type="text" autocomplete="off" value="${esc(r.gain)}">
    <label for="eSg">Signal strength</label><input id="eSg" type="text" autocomplete="off" value="${esc(r.signal)}">
    <div id="eCl" ${r.type==='close'?'':'hidden'}><label>Bat position (close approach)</label><div class="posbox" id="ePos"></div><button class="b" id="eMap" style="width:100%;margin-top:8px">Set / adjust on map</button></div>
    <div class="grid2"><div><label for="eLa">Your latitude</label><input id="eLa" type="number" step="any" inputmode="decimal" value="${esc(r.lat)}"></div><div><label for="eLo">Your longitude</label><input id="eLo" type="number" step="any" inputmode="decimal" value="${esc(r.lon)}"></div></div>
@@ -401,7 +403,7 @@ function editBearing(id){
       const newLat=num($('#eLa').value),newLon=num($('#eLo').value);
       if(newLat!==r.lat||newLon!==r.lon) r.locEdited=true;
       if(b!==r.bearing) r.compassUsed=false;
-      Object.assign(r,{signal:$('#eSg').value.trim(),type:ty,bearing:ty==='bearing'?b:null,batLat:ty==='close'?ePos.lat:null,batLon:ty==='close'?ePos.lon:null,batId:$('#eB').value,surveyorId:$('#eO').value,time:isNaN(t)||$('#eT').value===tl?r.time:t.toISOString(),lat:newLat,lon:newLon,acc:num($('#eA').value),notes:$('#eN').value.trim()});
+      Object.assign(r,{gain:$('#eGn').value.trim(),signal:$('#eSg').value.trim(),type:ty,bearing:ty==='bearing'?b:null,batLat:ty==='close'?ePos.lat:null,batLon:ty==='close'?ePos.lon:null,batId:$('#eB').value,surveyorId:$('#eO').value,time:isNaN(t)||$('#eT').value===tl?r.time:t.toISOString(),lat:newLat,lon:newLon,acc:num($('#eA').value),notes:$('#eN').value.trim()});
       save();closeModal();render();
     };
   });
@@ -429,7 +431,7 @@ const COLS=['project_name','project_site','project_client','magnetic_declination
  'taken_by','taken_by_role','taken_by_phone','taken_by_email',
  'date_local','time_local','timestamp_iso_utc',
  'surveyor_latitude','surveyor_longitude','surveyor_gps_accuracy_m','gps_fix_age_s','surveyor_location_edited','surveyor_nztm_easting','surveyor_nztm_northing',
- 'record_type','detected','bearing_deg','bearing_true_deg','bat_latitude','bat_longitude','bat_nztm_easting','bat_nztm_northing','bat_distance_from_surveyor_m','close_approach_confirmed_by','phone_compass_used','signal_strength','signal_units','activity','notes',
+ 'record_type','detected','bearing_deg','bearing_true_deg','bat_latitude','bat_longitude','bat_nztm_easting','bat_nztm_northing','bat_distance_from_surveyor_m','close_approach_confirmed_by','phone_compass_used','gain','gain_units','signal_strength','signal_units','activity','notes',
  'survey_id','record_id'];
 function rowsFor(ids){
   const out=[];
@@ -449,7 +451,7 @@ function rowsFor(ids){
         date_local:ls[0],time_local:ls[1],timestamp_iso_utc:r.time,
         surveyor_latitude:r.lat!=null?r.lat.toFixed(7):'',surveyor_longitude:r.lon!=null?r.lon.toFixed(7):'',surveyor_gps_accuracy_m:r.acc!=null?Math.round(r.acc):'',gps_fix_age_s:r.fixAge??'',surveyor_location_edited:r.locEdited?'yes':'no',
         surveyor_nztm_easting:z.e,surveyor_nztm_northing:z.n,bearing_deg:r.bearing??'',bearing_true_deg:r.bearing==null?'':bearingTrue(r.bearing,p),phone_compass_used:r.compassUsed?'yes':'no',
-        signal_strength:r.signal,signal_units:p.sigUnits,activity:r.activity,notes:r.notes,survey_id:sv.id,record_id:r.id});
+        gain:r.gain,gain_units:p.gainUnits,signal_strength:r.signal,signal_units:p.sigUnits,activity:r.activity,notes:r.notes,survey_id:sv.id,record_id:r.id});
     });
   });
   return out;
@@ -474,7 +476,7 @@ function renderData(){
   <div class="card list">${list.length?list.map(s=>`<div class="item"><label class="grow" style="margin:0;color:var(--ink);display:flex;gap:10px;align-items:center"><input type="checkbox" data-x="${s.id}" checked style="width:22px;min-height:22px">
     <span><b>${esc(s.name)}</b><br><span class="mute small">${esc(s.date)} · ${esc(projName(s.projectId))} · ${S.bearings.filter(b=>b.surveyId===s.id).length} bearings</span></span></label></div>`).join(''):'<div class="empty">No surveys yet</div>'}
   ${list.length?'<button class="b p big" id="expSel">Export selected as one CSV</button>':''}</div>
-  <p class="mute small">One row per record (bearing, close approach or not detected), with columns for project, survey, surveyors, bat, observer, time, surveyor GPS position and, for close approaches, the bat position picked on the map (WGS84 and NZTM2000), accuracy, bearing (as read and true), signal, activity and notes.</p>
+  <p class="mute small">One row per record (bearing, close approach or not detected), with columns for project, survey, surveyors, bat, observer, time, gain, signal strength, surveyor GPS position and, for close approaches, the bat position picked on the map (WGS84 and NZTM2000), accuracy, bearing (as read and true), signal, activity and notes.</p>
   <h2>Backup</h2>
   <div class="card"><p class="mute small" style="margin-top:0">Data is stored on this device only. Export a backup regularly, and use it to move data to another phone.</p>
   <div class="row"><button class="b" id="bk">Save backup (.json)</button><button class="b" id="rs">Restore backup</button></div>

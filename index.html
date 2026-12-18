@@ -219,7 +219,7 @@ function editSurveyor(id){const s=id?byId(S.surveyors,id):{};
   id&&(()=>{if(S.surveys.some(v=>v.surveyorIds.includes(id))){toast('Surveyor is on a survey – cannot delete');return}S.surveyors=S.surveyors.filter(x=>x.id!==id)}))}
 
 /* ================= SURVEY ================= */
-let selBat=null,selObs=null,mode='bearing',closePos=null,notDet=false;
+let selBat=null,selObs=null,mode='bearing',closePos=null,notDet=false,selNd=new Set();
 function renderSurvey(){
   const sv=S.ui.activeSurvey&&byId(S.surveys,S.ui.activeSurvey);
   if(sv) return renderActive(sv);
@@ -266,9 +266,10 @@ function renderActive(sv){
   <div class="card" style="margin-top:10px">
     <div class="gps" id="gps"></div>
     <label>Bat</label>
-    <div class="chips" id="batChips">${bats.length?bats.map(b=>`<button class="chip ${b.id===selBat?'on':''}" data-b="${b.id}">${esc(b.name)}<small>${esc(b.freq)}</small></button>`).join(''):'<span class="mute">No bats in this project – add them in Setup</span>'}</div>
+    <div class="chips" id="batChips">${bats.length?bats.map(b=>`<button class="chip ${(notDet?selNd.has(b.id):b.id===selBat)?'on':''}" data-b="${b.id}">${esc(b.name)}<small>${esc(b.freq)}</small></button>`).join(''):'<span class="mute">No bats in this project – add them in Setup</span>'}</div>
+    <div class="row" id="ndHint" style="margin-top:8px" ${notDet?'':'hidden'}><span class="mute small" style="flex:3">Tap every bat you scanned for</span><button class="b" id="ndAll" style="flex:1">Select all</button></div>
     ${obs.length>1?`<label>Taken by</label><div class="chips" id="obsChips">${obs.map(o=>`<button class="chip ${o.id===selObs?'on':''}" data-o="${o.id}">${esc(o.name)}</button>`).join('')}</div>`:''}
-    <label class="nd" for="ndIn"><input type="checkbox" id="ndIn" ${notDet?'checked':''}><span>Not detected<br><span class="mute small" style="font-weight:400">Scanned for this bat, no signal</span></span></label>
+    <label class="nd" for="ndIn"><input type="checkbox" id="ndIn" ${notDet?'checked':''}><span>Not detected<br><span class="mute small" style="font-weight:400">Scanned for the selected bat(s), no signal</span></span></label>
     <div id="detBox" ${notDet?'hidden':''}>
     <label>Record type</label>
     <div class="chips" id="modeChips"><button class="chip ${mode==='bearing'?'on':''}" data-m="bearing">Bearing</button><button class="chip ${mode==='close'?'on':''}" data-m="close">Close approach</button></div>
@@ -280,7 +281,7 @@ function renderActive(sv){
     <div id="closeBox" ${mode==='close'?'':'hidden'}>
     <div class="posbox" id="posBox"></div>
     <button class="b" id="pickPos" style="width:100%;margin-top:8px">Set bat position on map</button>
-    <label for="cmIn">How confirmed (optional)</label><select id="cmIn"><option value="">—</option><option>Signal maxed / antenna removed</option><option>Seen</option><option>Heard (audible / detector)</option><option>Roost tree located</option><option>Other</option></select>
+    <label for="cmIn">How confirmed (optional)</label><select id="cmIn"><option value="">—</option><option>Signal maxed / antenna removed</option><option>Seen</option><option>Heard (audible / detector)</option><option>Roost tree located</option><option>Dead reckoning</option><option>Other</option></select>
     </div>
     <div><label for="actIn">Activity (optional)</label><select id="actIn"><option value="">—</option><option>Active / pulsing</option><option>Inactive / steady</option><option>Moving</option><option>Roosting</option><option>Unsure</option></select></div>
     </div>
@@ -296,13 +297,19 @@ function renderActive(sv){
   <div class="row" style="margin-top:12px"><button class="b" id="editSv">Edit survey details</button><button class="b" id="expSv">Export CSV</button></div>
   <button class="b big" id="endSv">Finish survey</button>`;
   updGPS();
-  document.querySelectorAll('#batChips .chip').forEach(c=>c.onclick=()=>{selBat=c.dataset.b;document.querySelectorAll('#batChips .chip').forEach(x=>x.classList.toggle('on',x===c))});
+  const paintBats=()=>document.querySelectorAll('#batChips .chip').forEach(x=>x.classList.toggle('on',notDet?selNd.has(x.dataset.b):x.dataset.b===selBat));
+  document.querySelectorAll('#batChips .chip').forEach(c=>c.onclick=()=>{const id=c.dataset.b;
+    if(notDet){selNd.has(id)?selNd.delete(id):selNd.add(id)}else selBat=id;paintBats();saveLabel()});
+  if($('#ndAll')) $('#ndAll').onclick=()=>{const all=bats.every(b=>selNd.has(b.id));selNd=new Set(all?[]:bats.map(b=>b.id));paintBats();saveLabel()};
   document.querySelectorAll('#obsChips .chip').forEach(c=>c.onclick=()=>{selObs=c.dataset.o;document.querySelectorAll('#obsChips .chip').forEach(x=>x.classList.toggle('on',x===c))});
   document.querySelectorAll('#modeChips .chip').forEach(c=>c.onclick=()=>{mode=c.dataset.m;
     document.querySelectorAll('#modeChips .chip').forEach(x=>x.classList.toggle('on',x===c));
     $('#bearBox').hidden=mode==='close';$('#closeBox').hidden=mode!=='close';saveLabel()});
-  const saveLabel=()=>{$('#saveB').textContent=notDet?'Save not detected':mode==='close'?'Save close approach':'Save bearing'};saveLabel();
-  $('#ndIn').onchange=()=>{notDet=$('#ndIn').checked;$('#detBox').hidden=notDet;$('#sigWrap').hidden=notDet;saveLabel()};
+  function saveLabel(){$('#saveB').textContent=notDet?`Save not detected${selNd.size>1?` (${selNd.size} bats)`:''}`:mode==='close'?'Save close approach':'Save bearing';
+    if($('#ndAll')) $('#ndAll').textContent=bats.length&&bats.every(b=>selNd.has(b.id))?'Clear all':'Select all'}
+  saveLabel();
+  $('#ndIn').onchange=()=>{notDet=$('#ndIn').checked;if(notDet)selNd=new Set(selBat?[selBat]:[]);
+    $('#detBox').hidden=notDet;$('#sigWrap').hidden=notDet;$('#ndHint').hidden=!notDet;paintBats();saveLabel()};
   updPosBox();
   $('#pickPos').onclick=()=>openMapPicker(closePos,p=>{closePos=p;updPosBox()});
   $('#compassRead').onclick=()=>{if(heading!==null&&compassOn){$('#bIn').value=Math.round(heading)}else startCompass()};
@@ -354,19 +361,20 @@ function openMapPicker(start,cb,observer){
 }
 function bearingTrue(val,proj){const d=parseFloat(proj?.decl);if(isNaN(d)||val===''||val==null)return '';return Math.round(((parseFloat(val)+d)%360+360)%360*10)/10}
 function saveBearing(sv){
-  if(!selBat){toast('Select a bat');return}
   const nd=notDet,close=!nd&&mode==='close';
+  const ids=nd?[...selNd]:(selBat?[selBat]:[]);
+  if(!ids.length){toast(nd?'Select the bat(s) you scanned for':'Select a bat');return}
   const v=$('#bIn').value.trim(),n=parseFloat(v);
   if(!nd&&!close&&(v===''||isNaN(n)||n<0||n>=360)){toast('Enter a bearing 0–359');return}
   if(close&&!closePos){toast('Set the bat position on the map');return}
   const now=new Date().toISOString();
   let loc={lat:null,lon:null,acc:null,fixAge:null};
   if(fix){loc={lat:fix.lat,lon:fix.lon,acc:fix.acc,fixAge:Math.round((Date.now()-fix.t)/1000)}}
-  const r={id:uid(),surveyId:sv.id,batId:selBat,surveyorId:selObs,time:now,...loc,type:nd?'notdetected':close?'close':'bearing',bearing:nd||close?null:n,
+  ids.forEach(batId=>{const r={id:uid(),surveyId:sv.id,batId,surveyorId:selObs,time:now,...loc,type:nd?'notdetected':close?'close':'bearing',bearing:nd||close?null:n,
     batLat:close?closePos.lat:null,batLon:close?closePos.lon:null,confirm:close?$('#cmIn').value:'',
     compassUsed:!nd&&!close&&compassOn&&heading!==null&&Math.round(heading)===n,gain:$('#gnIn').value.trim(),signal:nd?'':$('#sigIn').value.trim(),activity:nd?'':$('#actIn').value,notes:$('#nIn').value.trim()};
-  S.bearings.push(r);if(close)closePos=null;if(nd)notDet=false;save();
-  toast(!fix?'Saved – no GPS fix, add location later':nd?`Not detected saved for ${byId(S.bats,selBat)?.name}`:close?`Close approach saved for ${byId(S.bats,selBat)?.name}`:`Saved ${n}° for ${byId(S.bats,selBat)?.name}`);
+  S.bearings.push(r)});if(close)closePos=null;if(nd){notDet=false;selNd=new Set()}save();
+  toast(!fix?'Saved – no GPS fix, add location later':nd?`Not detected saved for ${ids.length>1?ids.length+' bats':byId(S.bats,ids[0])?.name}`:close?`Close approach saved for ${byId(S.bats,selBat)?.name}`:`Saved ${n}° for ${byId(S.bats,selBat)?.name}`);
   render();
 }
 function editBearing(id){
